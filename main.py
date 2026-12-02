@@ -1,37 +1,62 @@
-"""Last Words at 1 Percent — make.fun entry.
+#!/usr/bin/env python3
+"""Last Words at 1 Percent — the phone's farewell at 1% battery.
 
-Writes the phone's last words as its battery hits 1% to entry.txt.
+A tiny composer: the line is assembled from its two beats (the confession
+and the twist), checked against the 200-character cap, then written to
+out/entry.txt (or $MAKEFUN_OUTPUT_DIR/entry.txt).
 """
 
 import os
+import sys
 
-ENTRY = "At 1% \u2014 and for the record, I was at 1% three hours ago. I just liked watching you panic."
 
 MAX_CHARS = 200
 
 
-def main() -> None:
-    if not (1 <= len(ENTRY) <= MAX_CHARS):
-        raise ValueError(f"entry must be 1 to {MAX_CHARS} characters, got {len(ENTRY)}")
-    if ENTRY.strip() == "":
-        raise ValueError("entry must not be only whitespace")
-    if "\n" in ENTRY or "\r" in ENTRY:
-        raise ValueError("entry must be a single line")
+class Farewell:
+    """One dying-phone farewell, built from a setup and a punchline."""
 
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "./out")
+    def __init__(self, setup, punchline):
+        self.setup = setup
+        self.punchline = punchline
+
+    def line(self):
+        return f"{self.setup} {self.punchline}"
+
+    def is_valid(self):
+        text = self.line()
+        return 0 < len(text) <= MAX_CHARS and text.strip() == text
+
+
+def pick_farewell():
+    setup = "At 1% \u2014 and for the record, I was at 1% three hours ago."
+    punchline = "I just liked watching you panic."
+    return Farewell(setup, punchline)
+
+
+def destination():
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "./out"
     os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, "entry.txt")
+    return os.path.join(out_dir, "entry.txt")
 
-    with open(path, "w", encoding="utf-8", newline="") as f:
-        f.write(ENTRY)
 
-    with open(path, "r", encoding="utf-8", newline="") as f:
-        written = f.read()
-    if written != ENTRY:
-        raise ValueError("read-back check failed: written file does not match ENTRY")
+def ensure_single_line(text):
+    """Collapse any stray newlines so the entry stays one line."""
+    return " ".join(text.splitlines()).strip()
 
-    print(f"wrote {path} ({len(ENTRY)} characters)")
+
+def main():
+    farewell = pick_farewell()
+    text = ensure_single_line(farewell.line())
+    if not farewell.is_valid():
+        print(f"entry invalid: {len(text)} chars", file=sys.stderr)
+        return 1
+    path = destination()
+    with open(path, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    print(f"wrote {len(text)} chars to {path}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
